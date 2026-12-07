@@ -69,8 +69,13 @@ fn make_tray() -> hbb_common::ResultType<()> {
     ) == "Y";
     // The tray icon is only shown when the service is running, so we don't need to check
     // the `stop-service` option here.
+    let quit_label = if cfg!(windows) && !crate::platform::is_installed() {
+        translate("Quit".to_owned())
+    } else {
+        translate("Stop service".to_owned())
+    };
     let quit_i = if !hide_stop_service {
-        Some(MenuItem::new(translate("Stop service".to_owned()), true, None))
+        Some(MenuItem::new(quit_label, true, None))
     } else {
         None
     };
@@ -205,6 +210,28 @@ fn make_tray() -> hbb_common::ResultType<()> {
                         .unwrap()
                         .as_mut()
                         .map(|t| t.set_visible(false));
+                    #[cfg(windows)]
+                    if !crate::platform::is_installed() {
+                        use std::os::windows::process::CommandExt;
+                        if let Ok(exe) = std::env::current_exe() {
+                            if let Some(name) = exe.file_name().and_then(|n| n.to_str()) {
+                                let _ = std::process::Command::new("taskkill")
+                                    .args([
+                                        "/F",
+                                        "/IM",
+                                        name,
+                                        "/FI",
+                                        &format!("PID ne {}", std::process::id()),
+                                    ])
+                                    .creation_flags(0x08000000)
+                                    .status();
+                            }
+                        }
+                        *control_flow = ControlFlow::Exit;
+                    } else if !crate::platform::uninstall_service(false, false) {
+                        *control_flow = ControlFlow::Exit;
+                    }
+                    #[cfg(not(windows))]
                     if !crate::platform::uninstall_service(false, false) {
                         *control_flow = ControlFlow::Exit;
                     }

@@ -2870,6 +2870,12 @@ Future<void> onActiveWindowChanged() async {
   print(
       "[MultiWindowHandler] active window changed: ${rustDeskWinManager.getActiveWindows()}");
   if (rustDeskWinManager.getActiveWindows().isEmpty) {
+    if (isDesktop &&
+        mainGetLocalBoolOptionSync(kOptionAllowStartInBackground)) {
+      await rustDeskWinManager.closeAllSubWindows();
+      await windowManager.hide();
+      return;
+    }
     // close all sub windows
     try {
       if (isLinux) {

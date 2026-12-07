@@ -527,6 +527,13 @@ class _GeneralState extends State<_General> {
     final showAutoUpdate = (isWindows && bind.mainIsInstalled()) ||
     (isMacOS && bind.mainIsInstalled() && bind.mainIsInstalledDaemon(prompt: false) && !bind.isCustomClient());
     final children = <Widget>[
+      if (!isWeb && isDesktop)
+        _OptionCheckBox(
+          context,
+          'Start in background (tray only)',
+          kOptionAllowStartInBackground,
+          isServer: false,
+        ),
       if (!isWeb && isWindows && !incomingOnly)
         _OptionCheckBox(
           context,

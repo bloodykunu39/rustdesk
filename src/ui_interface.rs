@@ -259,7 +259,11 @@ pub fn set_local_option(key: String, value: String) {
     if key == keys::OPTION_ALLOW_UNICODE_INPUT {
         crate::keyboard::client::set_unicode_input_enabled(value == "Y");
     }
-    LocalConfig::set_option(key.clone(), value);
+    LocalConfig::set_option(key.clone(), value.clone());
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    if key == "allow-start-in-background" && value == "Y" && !crate::check_process("--tray", true) {
+        hbb_common::allow_err!(crate::run_me(vec!["--tray"]));
+    }
 }
 
 /// Resolve relative avatar path (e.g. "/avatar/xxx") to absolute URL

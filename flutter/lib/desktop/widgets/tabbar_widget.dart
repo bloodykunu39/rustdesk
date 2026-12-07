@@ -481,19 +481,24 @@ class _DesktopTabState extends State<DesktopTab>
 
     // hide window on close
     if (isMainWindow) {
-      if (rustDeskWinManager.getActiveWindows().contains(kMainWindowId)) {
-        await rustDeskWinManager.unregisterActiveWindow(kMainWindowId);
-      }
-      if (await _isLinuxWindowClosed()) return;
-      // macOS specific workaround, the window is not hiding when in fullscreen.
-      if (isMacOS && await windowManager.isFullScreen()) {
-        await windowManager.setFullScreen(false);
-        await macOSWindowClose(
-          () async => await windowManager.isFullScreen(),
-          mainWindowClose,
-        );
-      } else {
+      if (isDesktop &&
+          mainGetLocalBoolOptionSync(kOptionAllowStartInBackground)) {
         await mainWindowClose();
+      } else {
+        if (rustDeskWinManager.getActiveWindows().contains(kMainWindowId)) {
+          await rustDeskWinManager.unregisterActiveWindow(kMainWindowId);
+        }
+        if (await _isLinuxWindowClosed()) return;
+        // macOS specific workaround, the window is not hiding when in fullscreen.
+        if (isMacOS && await windowManager.isFullScreen()) {
+          await windowManager.setFullScreen(false);
+          await macOSWindowClose(
+            () async => await windowManager.isFullScreen(),
+            mainWindowClose,
+          );
+        } else {
+          await mainWindowClose();
+        }
       }
     } else {
       // it's safe to hide the subwindow
