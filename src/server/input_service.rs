@@ -508,6 +508,7 @@ lazy_static::lazy_static! {
     // Track connections that are currently using relative mouse movement.
     // Used to disable whiteboard/cursor display for all events while in relative mode.
     static ref RELATIVE_MOUSE_CONNS: Arc<Mutex<std::collections::HashSet<i32>>> = Default::default();
+    static ref SEEN_MOUSE_CONNS: Arc<Mutex<std::collections::HashSet<i32>>> = Default::default();
 }
 
 lazy_static::lazy_static! {
@@ -628,6 +629,7 @@ fn is_relative_mouse_active(conn: i32) -> bool {
 #[inline]
 pub(crate) fn clear_relative_mouse_active(conn: i32) {
     set_relative_mouse_active(conn, false);
+    SEEN_MOUSE_CONNS.lock().unwrap().remove(&conn);
 }
 
 static EXITING: AtomicBool = AtomicBool::new(false);
@@ -893,6 +895,17 @@ fn get_modifier_state(key: Key, en: &mut Enigo) -> bool {
     }
 }
 
+/// Ignore the very first absolute move to `(0, 0)` on a connection, which
+/// RustDesk clients emit from `initializeCursorAndCanvas` on first frame.
+fn should_ignore_initial_origin_move(evt: &MouseEvent, conn: i32) -> bool {
+    let first_mouse_event = SEEN_MOUSE_CONNS.lock().unwrap().insert(conn);
+    first_mouse_event
+        && (evt.mask & MOUSE_TYPE_MASK) == MOUSE_TYPE_MOVE
+        && (evt.mask >> 3) == 0
+        && evt.x == 0
+        && evt.y == 0
+}
+
 #[allow(unreachable_code)]
 pub fn handle_mouse(
     evt: &MouseEvent,
@@ -902,6 +915,9 @@ pub fn handle_mouse(
     simulate: bool,
     show_cursor: bool,
 ) {
+    if should_ignore_initial_origin_move(evt, conn) {
+        return;
+    }
     #[cfg(target_os = "macos")]
     {
         // having GUI (--server has tray, it is GUI too), run main GUI thread, otherwise crash
@@ -2828,5 +2844,38 @@ mod peer_abs_sample_tests {
         assert!(s.age_ms < 1_000);
         note_pointer_moved_without_absolute_sample();
         assert_eq!(last_peer_abs_sample(), None);
+    }
+}
+
+#[cfg(test)]
+mod initial_origin_move_tests {
+    use super::*;
+
+    fn move_evt(x: i32, y: i32) -> MouseEvent {
+        MouseEvent {
+            mask: MOUSE_TYPE_MOVE,
+            x,
+            y,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn ignores_only_first_origin_move_per_connection() {
+        let conn = 900_001;
+        clear_relative_mouse_active(conn);
+        assert!(should_ignore_initial_origin_move(&move_evt(0, 0), conn));
+        assert!(!should_ignore_initial_origin_move(&move_evt(0, 0), conn));
+
+        clear_relative_mouse_active(conn);
+        assert!(should_ignore_initial_origin_move(&move_evt(0, 0), conn));
+
+        let conn2 = 900_002;
+        clear_relative_mouse_active(conn2);
+        assert!(!should_ignore_initial_origin_move(&move_evt(120, 240), conn2));
+        assert!(!should_ignore_initial_origin_move(&move_evt(0, 0), conn2));
+
+        clear_relative_mouse_active(conn);
+        clear_relative_mouse_active(conn2);
     }
 }
