@@ -2873,7 +2873,6 @@ Future<void> onActiveWindowChanged() async {
     if (isDesktop &&
         mainGetLocalBoolOptionSync(kOptionAllowStartInBackground)) {
       await rustDeskWinManager.closeAllSubWindows();
-      await windowManager.hide();
       return;
     }
     // close all sub windows

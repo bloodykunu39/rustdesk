@@ -133,14 +133,16 @@ class ServerModel with ChangeNotifier {
     _serverId = IDTextEditingController(text: _emptyIdShow);
 
     // initial hideCm at startup
-    final verificationMethod =
-        bind.mainGetOptionSync(key: kOptionVerificationMethod);
-    final approveMode = bind.mainGetOptionSync(key: kOptionApproveMode);
-    hideCm = option2bool(
-        'allow-hide-cm', bind.mainGetOptionSync(key: 'allow-hide-cm'));
-    if (!(approveMode == 'password' &&
-        verificationMethod == kUsePermanentPassword)) {
-      hideCm = false;
+    if (!isTest) {
+      final verificationMethod =
+          bind.mainGetOptionSync(key: kOptionVerificationMethod);
+      final approveMode = bind.mainGetOptionSync(key: kOptionApproveMode);
+      hideCm = option2bool(
+          'allow-hide-cm', bind.mainGetOptionSync(key: 'allow-hide-cm'));
+      if (!(approveMode == 'password' &&
+          verificationMethod == kUsePermanentPassword)) {
+        hideCm = false;
+      }
     }
 
     timerCallback() async {
